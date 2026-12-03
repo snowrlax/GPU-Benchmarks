@@ -1,0 +1,5 @@
+# Only for scripts/embed_bench.py (installed into .venv-embed by `make embed-venv`).
+torch>=2.3
+sentence-transformers>=3.0
+datasets>=2.19
+numpy>=1.26

@@ -9,3 +9,4 @@ docs/original-brief.md
 *.tmp
 results/linux/cpu_quick.csv
 results/linux/gpu_quick.csv
+.venv-embed/

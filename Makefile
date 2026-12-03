@@ -33,7 +33,7 @@ else
   PLOT_ARGS   ?= --cpu-label "$(CPU_LABEL)" --perf-cores $(PERF_CORES)
 endif
 
-.PHONY: all test bench bench-quick gpu gpu-bench gpu-quick specs venv plots notebook clean
+.PHONY: all test bench bench-quick gpu gpu-bench gpu-quick specs venv embed-venv embed-bench plots notebook clean
 
 all: bin/bench bin/test_kernels
 
@@ -73,6 +73,13 @@ specs: | $(RESULTS_DIR)
 
 venv:
 	python3 -m venv .venv && $(PYTHON) -m pip install --quiet matplotlib
+
+# Semantic-search embedding job, CPU (thread sweep) vs GPU. Separate venv: PyTorch is ~3 GB.
+embed-venv:
+	python3 -m venv .venv-embed && .venv-embed/bin/python -m pip install --quiet -r requirements-embed.txt
+
+embed-bench: | $(RESULTS_DIR)
+	.venv-embed/bin/python scripts/embed_bench.py --out $(RESULTS_DIR)/embed.csv
 
 plots:
 	$(PYTHON) scripts/plot.py --results $(RESULTS_DIR) --plots $(PLOTS_DIR) $(PLOT_ARGS)
