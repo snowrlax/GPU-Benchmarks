@@ -19,8 +19,8 @@ void matmul_reorder_scalar(int n, const float *A, const float *B, float *C) {
     }
 }
 
-/* C2: identical loops; 'restrict' promises no aliasing, so clang emits NEON SIMD
- * (4 floats per instruction) for the inner loop. */
+/* C2: identical loops; 'restrict' promises no aliasing, so clang emits SIMD for the inner
+ * loop (NEON on Arm: 4 floats per instruction; AVX2 on x86: 8 floats per instruction). */
 void matmul_reorder_simd(int n, const float *restrict A, const float *restrict B,
                          float *restrict C) {
     memset(C, 0, (size_t)n * n * sizeof(float));

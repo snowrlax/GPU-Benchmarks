@@ -1,7 +1,10 @@
-"""Turn results/cpu.csv (and results/gpu.csv, if present) into charts in plots/.
+"""Turn <results>/cpu.csv (and <results>/gpu.csv, if present) into charts in <plots>/.
 
-usage: .venv/bin/python scripts/plot.py
+usage: .venv/bin/python scripts/plot.py [--results DIR] [--plots DIR]
+                                        [--cpu-label TEXT] [--perf-cores N]
+Defaults reproduce the original Apple M3 charts (results/ -> plots/).
 """
+import argparse
 import csv
 import sys
 from collections import defaultdict
@@ -14,7 +17,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-RESULTS, PLOTS = ROOT / "results", ROOT / "plots"
+PLOTS = ROOT / "plots"  # replaced in main() by --plots
+BLAS_KERNELS = {"C5_accelerate_blas": "Apple Accelerate", "C5_openblas": "OpenBLAS"}
 
 
 def load(path):
@@ -38,11 +42,11 @@ def series(rows, experiment, key="kernel"):
 
 
 def save(fig, name):
-    PLOTS.mkdir(exist_ok=True)
+    PLOTS.mkdir(parents=True, exist_ok=True)
     fig.tight_layout()
     fig.savefig(PLOTS / name, dpi=150)
     plt.close(fig)
-    print(f"wrote plots/{name}")
+    print(f"wrote {PLOTS / name}")
 
 
 def plot_ladder(rows, title, name):
@@ -72,7 +76,7 @@ def plot_tiles(cpu):
     save(fig, "cpu_tiles.png")
 
 
-def plot_threads(cpu):
+def plot_threads(cpu, cpu_label, perf_cores):
     groups = series(cpu, "threads", key="schedule")
     if not groups:
         return
@@ -84,11 +88,13 @@ def plot_threads(cpu):
                 label=f"schedule({schedule})")
     max_t = max(r["threads"] for pts in groups.values() for r in pts)
     ax.plot([1, max_t], [1, max_t], "k--", alpha=0.4, label="ideal (linear)")
-    ax.axvline(4.5, color="grey", alpha=0.3)
-    ax.text(4.6, 1.2, "beyond 4 threads, the\nefficiency cores join in", fontsize=8, color="grey")
+    if perf_cores > 0:  # hybrid CPUs (e.g. Apple M3): mark where the efficiency cores join in
+        ax.axvline(perf_cores + 0.5, color="grey", alpha=0.3)
+        ax.text(perf_cores + 0.6, 1.2, f"beyond {perf_cores} threads, the\nefficiency cores join in",
+                fontsize=8, color="grey")
     n = next(iter(groups.values()))[0]["n"]
     ax.set(xlabel="OpenMP threads", ylabel="speedup vs 1 thread",
-           title=f"OpenMP scaling on Apple M3 (4P + 4E cores), N={n}")
+           title=f"OpenMP scaling on {cpu_label}, N={n}")
     ax.grid(True, alpha=0.3)
     ax.legend(fontsize=8)
     save(fig, "cpu_threads.png")
@@ -108,9 +114,11 @@ def plot_cpu_vs_gpu(cpu, gpu):
     for r in gpu:
         if r["experiment"] == "transfer":
             transfer[r["n"]] += r["time_s"]
+    blas_kernel = next((r["kernel"] for r in cpu if r["kernel"] in BLAS_KERNELS), None)
+    blas_label = BLAS_KERNELS.get(blas_kernel, "vendor BLAS")
     lines = {
         "CPU: my best (OpenMP)": best_by_n(cpu, {"C4_openmp"}),
-        "CPU: Apple Accelerate": best_by_n(cpu, {"C5_accelerate_blas"}),
+        f"CPU: {blas_label}": best_by_n(cpu, set(BLAS_KERNELS)),
         "GPU: my best kernel": best_by_n(gpu, {"G2_shared_tiling", "G3_register_tiling"}),
         "GPU: cuBLAS": best_by_n(gpu, {"G4_cublas_fp32"}),
     }
@@ -143,20 +151,40 @@ def print_summary(rows, label):
         print(f"  {kernel:22s} N={r['n']:5d}  {r['gflops']:10.1f} GFLOP/s  err={r['rel_error']}")
 
 
+def parse_args():
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--results", default="results", help="folder holding cpu.csv / gpu.csv")
+    p.add_argument("--plots", default="plots", help="folder to write the PNG charts to")
+    p.add_argument("--cpu-label", default="Apple M3 (4P + 4E cores)",
+                   help="CPU name used in chart titles")
+    p.add_argument("--perf-cores", type=int, default=4,
+                   help="performance-core count to mark on the threads chart; 0 = no marker")
+    args = p.parse_args()
+    if args.perf_cores < 0:
+        p.error("--perf-cores must be >= 0")
+    if not args.cpu_label.strip():
+        args.cpu_label = "this CPU"
+    return args
+
+
 def main():
-    cpu, gpu = load(RESULTS / "cpu.csv"), load(RESULTS / "gpu.csv")
+    global PLOTS
+    args = parse_args()
+    results, PLOTS = ROOT / args.results, ROOT / args.plots
+    cpu, gpu = load(results / "cpu.csv"), load(results / "gpu.csv")
     if not cpu:
-        sys.exit("results/cpu.csv not found: run `make bench` first")
-    plot_ladder(cpu, "CPU ladder on Apple M3: GFLOP/s by optimisation step", "cpu_ladder.png")
+        sys.exit(f"{results / 'cpu.csv'} not found: run `make bench` first")
+    short_cpu = args.cpu_label.split(" (")[0]
+    plot_ladder(cpu, f"CPU ladder on {short_cpu}: GFLOP/s by optimisation step", "cpu_ladder.png")
     plot_tiles(cpu)
-    plot_threads(cpu)
+    plot_threads(cpu, args.cpu_label, args.perf_cores)
     print_summary(cpu, "CPU")
     if gpu:
         plot_ladder(gpu, f"GPU ladder on {gpu[0]['device'][4:]}: GFLOP/s by step", "gpu_ladder.png")
         plot_cpu_vs_gpu(cpu, gpu)
         print_summary(gpu, "GPU")
     else:
-        print("\nresults/gpu.csv not found: GPU charts skipped (run notebooks/colab_gpu.ipynb)")
+        print(f"\n{results / 'gpu.csv'} not found: GPU charts skipped (run `make gpu-bench`)")
 
 
 if __name__ == "__main__":

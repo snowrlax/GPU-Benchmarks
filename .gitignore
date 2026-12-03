@@ -6,3 +6,6 @@ results/cpu_quick.csv
 docs/SOP/
 docs/sop-guide.md
 docs/original-brief.md
+*.tmp
+results/linux/cpu_quick.csv
+results/linux/gpu_quick.csv

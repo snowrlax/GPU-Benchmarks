@@ -30,7 +30,7 @@ static const kernel_entry KERNELS[] = {
     {"C2_reorder_simd", matmul_reorder_simd, 2048},
     {"C3_blocked", matmul_blocked, 4096},
     {"C4_openmp", matmul_omp, 4096},
-    {"C5_accelerate_blas", matmul_blas, 4096},
+    {BLAS_KERNEL_NAME, matmul_blas, 4096},
 };
 static const int N_KERNELS = sizeof(KERNELS) / sizeof(KERNELS[0]);
 

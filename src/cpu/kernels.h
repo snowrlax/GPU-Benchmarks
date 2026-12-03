@@ -11,6 +11,13 @@ void matmul_reorder_simd(int n, const float *A, const float *B, float *C);   /* 
 void matmul_blocked(int n, const float *A, const float *B, float *C);        /* C3: cache tiles */
 void matmul_blocked_tile(int n, const float *A, const float *B, float *C, int tile);
 void matmul_omp(int n, const float *A, const float *B, float *C);            /* C4: tiles + threads */
-void matmul_blas(int n, const float *A, const float *B, float *C);           /* C5: Apple Accelerate */
+void matmul_blas(int n, const float *A, const float *B, float *C);           /* C5: vendor BLAS */
+
+/* CSV label for C5. Kept as "accelerate" on macOS so the existing Apple M3 results still plot. */
+#ifdef __APPLE__
+#define BLAS_KERNEL_NAME "C5_accelerate_blas"
+#else
+#define BLAS_KERNEL_NAME "C5_openblas"
+#endif
 
 #endif

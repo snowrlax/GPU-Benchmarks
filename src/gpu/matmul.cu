@@ -1,8 +1,10 @@
 // GPU optimisation ladder for C = A * B (n x n, row-major, FP32), plus cuBLAS as the ceiling.
 // Prints CSV to stdout (same columns as the CPU benchmark), progress to stderr.
 //
-// Build & run (Google Colab, T4 GPU):  nvcc -O3 -arch=native -o matmul matmul.cu -lcublas
-//                                      ./matmul [max_n]  > gpu.csv
+// Build & run (Linux + CUDA toolkit):  make gpu-bench        -> results/linux/gpu.csv
+//                                      (or by hand: nvcc -O3 -arch=native -o matmul matmul.cu -lcublas
+//                                       ./matmul [max_n] > gpu.csv)
+// Google Colab (T4 GPU):               see notebooks/colab_gpu.ipynb
 #include <cublas_v2.h>
 #include <cuda_runtime.h>
 
